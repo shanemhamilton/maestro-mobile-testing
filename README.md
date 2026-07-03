@@ -107,7 +107,7 @@ where most flow flakiness originates.
 $ bash scripts/run-targeted.sh .maestro
 run-targeted: resolved platform(s): ios
 run-targeted: resolved tags: feature:booking
-maestro test --include-tags=feature:booking .maestro
+maestro test --include-tags=feature:booking .maestro/booking_flow.yaml .maestro/home_flow.yaml
 ```
 
 `run-targeted.sh` prints the `maestro test` command it resolved — it does not invoke `maestro`

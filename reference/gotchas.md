@@ -105,7 +105,20 @@ auto-adopts the sole non-flow-shaped YAML file it finds in that directory as its
 — regardless of filename, and even when `--config` is passed explicitly. A `.maestro/` directory
 following this skill's convention always has `project.yaml`/`coverage-map.yaml` sitting alongside
 the flow files, and neither matches Maestro's own config schema, so `maestro test <flows-dir>`
-crashes with "Config Field Required" before running anything. Never pass the bare flows directory
-to `maestro test`; expand it to the concrete list of flow files first (excluding
-`project.yaml`/`coverage-map.yaml`), which is behaviorally identical for flow selection and
-`--include-tags` filtering and sidesteps the auto-discovery entirely.
+crashes with "Config Field Required" before running anything. Confirmed empirically: `maestro test
+.maestro/some_flow.yaml` (an explicit flow file) runs fine; `maestro test .maestro` (the bare
+directory) crashes as soon as `project.yaml` is present in it.
+
+Two tempting non-fixes, both confirmed **not** to work:
+- Passing Maestro's own `--config <file>` flag does not suppress the auto-discovery — the
+  directory scan for a lone non-flow YAML runs independently of `--config` and still finds and
+  crashes on `project.yaml`.
+- Renaming `project.yaml` to dodge the collision does not help either — the auto-discovery keys
+  off *shape* (any YAML that isn't flow-shaped: no `appId:` + `---`-delimited command list), not
+  the filename. A renamed convention file collides identically.
+
+Never pass the bare flows directory to `maestro test`; expand it to the concrete list of flow
+files first (recursively, excluding `project.yaml`/`coverage-map.yaml` by name), which is
+behaviorally identical for flow selection and `--include-tags` filtering and sidesteps the
+auto-discovery entirely. `scripts/run-targeted.sh` does this; any new tooling built on this skill
+that shells out to `maestro test` must do the same.

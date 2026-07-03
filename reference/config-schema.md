@@ -4,6 +4,14 @@ This is a fixed contract other tooling depends on (targeted-run resolution, gate
 CI wiring). Field names below are canonical — do not rename or restructure them when adopting
 this into a repo.
 
+**Do not pass this directory to `maestro test` directly.** `project.yaml` and `coverage-map.yaml`
+live alongside the flow files in `.maestro/`, and Maestro's own directory-mode workspace scan
+auto-adopts the sole non-flow-shaped YAML file it finds there as its `MaestroConfig` — which
+neither of these convention files match, causing an immediate `Config Field Required` crash.
+Renaming the file does not avoid this (the auto-discovery keys off shape, not filename). See
+`gotchas.md` #9 for the full failure mode and why `scripts/run-targeted.sh` always expands the
+flows directory to an explicit flow-file list instead of passing the directory itself.
+
 ## `.maestro/project.yaml`
 
 ```yaml
@@ -73,8 +81,11 @@ router.
 2. For each changed file, test it against every glob key in `coverage-map.yaml`. Collect the
    tags of every glob that matches.
 3. Union the tag sets across all changed files into one flat set.
-4. Invoke `maestro test --include-tags=<union-of-tags> <flows-dir>` (scoped to whichever
-   platform(s) are resolved — see `platforms:` above).
+4. Invoke `maestro test --include-tags=<union-of-tags> <flow-file> <flow-file> ...` (scoped to
+   whichever platform(s) are resolved — see `platforms:` above). The flows dir is always expanded
+   to its concrete flow files first, excluding `project.yaml`/`coverage-map.yaml` by name — never
+   passed to `maestro test` as a bare directory. See "Do not pass this directory" above and
+   `gotchas.md` #9.
 
 **Fail-safe requirement:** if any changed file matches zero glob entries in the coverage map,
 the script does not run a partial or empty suite — it falls back to running the FULL suite

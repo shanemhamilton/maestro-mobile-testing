@@ -434,7 +434,7 @@
     <pre><code>$ bash scripts/run-targeted.sh .maestro
 run-targeted: resolved platform(s): ios
 run-targeted: resolved tags: feature:booking
-maestro test --include-tags=feature:booking .maestro</code></pre>
+maestro test --include-tags=feature:booking .maestro/booking_flow.yaml .maestro/home_flow.yaml</code></pre>
     <p class="lede">
       <code>run-targeted.sh</code> prints the <code>maestro test</code> command it resolved — it
       does not invoke <code>maestro</code> itself, so it stays testable and safe to run with no
