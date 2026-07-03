@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>maestro-mobile-testing — a portable Maestro skill for mobile UI testing</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --bg-panel: #161922;
+    --bg-panel-alt: #1b1f2a;
+    --border: #262b38;
+    --text: #e6e8ee;
+    --text-dim: #9aa2b1;
+    --accent: #6ee7b7;
+    --accent-dim: #3fae86;
+    --code-bg: #0b0d12;
+    --warn-bg: #241d10;
+    --warn-border: #6b5620;
+    --max-width: 860px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover { text-decoration: underline; }
+
+  .wrap {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 1.25rem;
+  }
+
+  header.hero {
+    border-bottom: 1px solid var(--border);
+    padding: 3.5rem 0 2.5rem;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(110, 231, 183, 0.08);
+    border: 1px solid rgba(110, 231, 183, 0.25);
+    padding: 0.3em 0.8em;
+    border-radius: 999px;
+    margin-bottom: 1.25rem;
+  }
+
+  h1 {
+    font-size: clamp(1.75rem, 4vw, 2.6rem);
+    line-height: 1.15;
+    margin: 0 0 0.75rem;
+    letter-spacing: -0.01em;
+  }
+
+  .tagline {
+    color: var(--text-dim);
+    font-size: 1.05rem;
+    max-width: 60ch;
+    margin: 0 0 1.75rem;
+  }
+
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .pill {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.35em 0.7em;
+    background: var(--bg-panel);
+  }
+
+  section {
+    padding: 2.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  section:last-of-type { border-bottom: none; }
+
+  h2 {
+    font-size: 1.4rem;
+    margin: 0 0 1rem;
+    letter-spacing: -0.01em;
+  }
+
+  h3 {
+    font-size: 1.05rem;
+    margin: 1.5rem 0 0.5rem;
+    color: var(--text);
+  }
+
+  p { margin: 0 0 1rem; }
+
+  .lede {
+    color: var(--text-dim);
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+  }
+
+  @media (max-width: 720px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.4rem;
+  }
+
+  .card h3 {
+    margin-top: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+
+  .card ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1.1em;
+    color: var(--text-dim);
+  }
+
+  .card li { margin-bottom: 0.4em; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+    font-size: 0.95rem;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 0.65em 0.75em;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--text-dim);
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  td code, th code {
+    background: var(--code-bg);
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+
+  code {
+    font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    max-width: 100%;
+  }
+
+  pre code {
+    background: none;
+    padding: 0;
+    white-space: pre;
+  }
+
+  .snippet-label {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 0.5rem;
+  }
+
+  .callout {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    font-size: 0.92rem;
+    color: #e8dcc0;
+  }
+
+  .callout strong { color: #f0e4c8; }
+
+  .install-steps {
+    counter-reset: step;
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+  }
+
+  .install-steps li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 2.4em;
+    margin-bottom: 1.1rem;
+  }
+
+  .install-steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0.05em;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    background: rgba(110, 231, 183, 0.12);
+    border: 1px solid var(--accent-dim);
+    color: var(--accent);
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .agent-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0;
+  }
+
+  .agent-list span {
+    background: var(--bg-panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.3em 0.7em;
+    font-size: 0.85rem;
+  }
+
+  footer {
+    padding: 2.5rem 0 3.5rem;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+  }
+
+  footer a { color: var(--text); }
+
+  footer .foot-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  footer .foot-col h4 {
+    margin: 0 0 0.5rem;
+    color: var(--text);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  footer .foot-col ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  footer .foot-col li { margin-bottom: 0.35em; }
+
+  .divider-note {
+    border-top: 1px solid var(--border);
+    padding-top: 1.25rem;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="hero">
+    <span class="eyebrow">Claude Code / Codex / Gemini CLI skill</span>
+    <h1>maestro-mobile-testing</h1>
+    <p class="tagline">
+      An app-agnostic toolkit for authoring, running, and gating
+      <a href="https://maestro.mobile.dev/" target="_blank" rel="noopener">Maestro</a>
+      UI tests on a mobile app — Flutter, native iOS/Android, or React Native.
+    </p>
+    <div class="hero-meta">
+      <span class="pill">v0.1.0</span>
+      <span class="pill">MIT licensed</span>
+      <span class="pill">No external dependencies</span>
+      <span class="pill">Works with Codex, Claude Code, Gemini CLI</span>
+    </div>
+  </header>
+
+  <section id="problem">
+    <h2>The problem this solves</h2>
+    <p class="lede">
+      Any organization running Maestro across more than one app tends to independently
+      rediscover the same handful of device-testing gotchas: selectors that work in the widget
+      tree but not the accessibility tree Maestro actually drives, cold-start flakiness that only
+      shows up as the first flow after a fresh launch, and two test runs quietly corrupting each
+      other by fighting over the same simulator. Two teams solving this in isolation end up
+      writing two versions of the same fixes.
+    </p>
+    <p class="lede">
+      This skill packages the fixes once, as a single portable unit that installs the same way
+      into any of the three supported coding agents.
+    </p>
+  </section>
+
+  <section id="solution">
+    <h2>The solution</h2>
+    <p>
+      One skill, installed once per machine, gives every app you touch the same starting point
+      instead of re-deriving it from scratch:
+    </p>
+    <div class="two-col">
+      <div class="card">
+        <h3>Fixed config contract</h3>
+        <ul>
+          <li><code>.maestro/project.yaml</code> — app id, platforms, build/install commands</li>
+          <li><code>.maestro/coverage-map.yaml</code> — source globs mapped to Maestro tags</li>
+          <li>Field names are canonical; other tooling (the resolver, the gate ledger) depends on them staying fixed</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Fail-safe targeted-run resolver</h3>
+        <ul>
+          <li>Diffs changed files, maps them to tags via the coverage map, unions them into <code>--include-tags</code></li>
+          <li>A changed file matching zero coverage-map entries forces a full-suite fallback — never a silent no-op</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Written gotcha catalog</h3>
+        <ul>
+          <li><code>reference/gotchas.md</code> — selector fragility, keyboard dismissal, wait strategy, cold-start flakiness, platform mapping, tool contention, un-stubbed network scoping</li>
+          <li>Distilled into a pre-commit <code>reference/authoring-checklist.md</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>UDID device lock</h3>
+        <ul>
+          <li>Atomic, <code>mkdir</code>-based lock keyed by simulator/emulator UDID</li>
+          <li>Only one UI-automation tool can drive a given device's accessibility tree at a time — the lock stops two sessions from corrupting each other's run</li>
+          <li>Acquired only when <code>--udid</code> is passed; released on every exit path</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout" style="margin-top: 1.5rem;">
+      <strong>The release gate is advisory, never blocking.</strong> <code>gate-check.sh</code>
+      always exits 0. It reports <code>GREEN</code>, <code>STALE (N commits behind)</code>, or
+      <code>MISSING</code> so a human or a CI step can decide what to do with that information —
+      this skill does not get to unilaterally block a release lane.
+    </div>
+  </section>
+
+  <section id="verbs">
+    <h2>The five verbs</h2>
+    <p class="lede">Pulled directly from <code>SKILL.md</code>.</p>
+    <table>
+      <thead>
+        <tr><th>Verb</th><th>Script</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>setup</td>
+          <td><code>scripts/setup.sh</code></td>
+          <td>One-time-per-machine environment detection (Maestro CLI, iOS/Android tooling); always exits 0 with a plain-English summary.</td>
+        </tr>
+        <tr>
+          <td>bootstrap</td>
+          <td><code>scripts/bootstrap.sh</code></td>
+          <td>Scaffolds <code>.maestro/project.yaml</code> and <code>.maestro/coverage-map.yaml</code> into an app that has none, with optional <code>--scope</code> for a subpath and <code>--force</code> to overwrite.</td>
+        </tr>
+        <tr>
+          <td>author</td>
+          <td><code>scripts/author-scaffold.sh</code></td>
+          <td>Generates a syntactically valid new flow skeleton with a <code>tags:</code> placeholder and an <code>extendedWaitUntil</code> stub.</td>
+        </tr>
+        <tr>
+          <td>run</td>
+          <td><code>scripts/run-targeted.sh</code></td>
+          <td>Resolves and prints a targeted or full-suite <code>maestro test</code> command; fails safe to a full run on any uncovered changed file.</td>
+        </tr>
+        <tr>
+          <td>gate-check</td>
+          <td><code>scripts/gate-check.sh</code></td>
+          <td>Advisory-only report comparing a recorded full-suite run's commit against current <code>HEAD</code>: <code>GREEN</code>, <code>STALE (N commits behind)</code>, or <code>MISSING</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="quickstart">
+    <h2>Quick start</h2>
+    <p class="lede">
+      Every command below was run against a throwaway fixture app during development of this
+      skill's README — this is the real, observed output, reproduced verbatim.
+    </p>
+    <div class="snippet-label">Step 4 — run targeted, from your app's repo root, after making a change:</div>
+    <pre><code>$ bash scripts/run-targeted.sh .maestro
+run-targeted: resolved platform(s): ios
+run-targeted: resolved tags: feature:booking
+maestro test --include-tags=feature:booking .maestro</code></pre>
+    <p class="lede">
+      <code>run-targeted.sh</code> prints the <code>maestro test</code> command it resolved — it
+      does not invoke <code>maestro</code> itself, so it stays testable and safe to run with no
+      device attached.
+    </p>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <ol class="install-steps">
+      <li>
+        Dry-run first to see what would happen without writing anything:
+        <pre><code>python3 scripts/install_skill.py --dry-run</code></pre>
+      </li>
+      <li>
+        Then install for real:
+        <pre><code>python3 scripts/install_skill.py</code></pre>
+      </li>
+    </ol>
+    <p>
+      This copies the skill into the skills directory of every supported coding agent detected on
+      the machine (an agent is "detected" if its home directory exists):
+    </p>
+    <div class="agent-list">
+      <span>Codex CLI — <code>~/.codex/skills</code></span>
+      <span>Claude Code — <code>~/.claude/skills</code></span>
+      <span>Gemini CLI — <code>~/.gemini/skills</code></span>
+    </div>
+    <p class="lede" style="margin-top: 0.9rem;">
+      Cursor is not supported — it has no global skills directory (Cursor automations are
+      project-local <code>.cursor/rules</code> or cloud-hosted). Use <code>--agents claude,codex</code>
+      to restrict the target set, <code>--link</code> to symlink instead of copy, and
+      <code>--home &lt;dir&gt;</code> to install against an alternate home directory.
+    </p>
+  </section>
+
+  <section id="status">
+    <h2>Project status</h2>
+    <p>
+      This is <strong>version 0.1.0</strong> — a young project. There is no formal automated test
+      suite; changes are verified by manually exercising each script against a fixture app
+      directory (see the README's Contributing section for the exact steps). Treat it as
+      functional and reviewed, not as a mature, widely-deployed tool.
+    </p>
+  </section>
+
+  <footer>
+    <div class="foot-grid">
+      <div class="foot-col">
+        <h4>Source</h4>
+        <ul>
+          <li>License: <a href="LICENSE">MIT</a></li>
+          <li>Open source</li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>Reference docs</h4>
+        <ul>
+          <li><code>reference/gotchas.md</code></li>
+          <li><code>reference/config-schema.md</code></li>
+          <li><code>reference/authoring-checklist.md</code></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>Built on</h4>
+        <ul>
+          <li><a href="https://maestro.mobile.dev/" target="_blank" rel="noopener">Maestro</a> by mobile.dev</li>
+        </ul>
+      </div>
+    </div>
+    <div class="divider-note">
+      maestro-mobile-testing — MIT licensed, no usage claims, no telemetry. This page has no
+      external network dependencies and renders fully offline.
+    </div>
+  </footer>
+</div>
+
+</body>
+</html>
