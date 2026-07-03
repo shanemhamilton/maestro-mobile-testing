@@ -42,12 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   silent no-op), and the reserved `route-audit` sentinel tag forces the same
   full-suite fallback for files whose blast radius isn't a clean union of
   feature tags (e.g. a central router).
-- Reference documentation: `reference/gotchas.md` (eight generic Maestro/
+- Reference documentation: `reference/gotchas.md` (nine generic Maestro/
   mobile-UI-testing failure modes — selector fragility, `hideKeyboard`
   unreliability on Flutter, heavy-render widget wait strategy, cold-start
   flakiness, platform identifier mapping, single-driver-per-device
   contention, platform divergence as signal, un-stubbed live network
-  dependencies), `reference/config-schema.md` (the fixed `project.yaml` /
+  dependencies, directory-mode config auto-discovery picking the wrong
+  file), `reference/config-schema.md` (the fixed `project.yaml` /
   `coverage-map.yaml` contract and the targeted-run resolution algorithm),
   and `reference/authoring-checklist.md` (a pre-commit checklist for new
   flows, cross-referenced to the gotchas catalog).

@@ -97,3 +97,15 @@ no mock mode available, scope its assertions down explicitly: assert only on str
 UI-visible outcomes (a marker appeared, a results list is non-empty) rather than exact returned
 values, and leave an explicit comment in the flow noting which assertion was intentionally
 loosened and why — do not silently assert on live network state and call the flow "done."
+
+## 9. Directory-mode config auto-discovery picks the wrong file
+
+Maestro's own workspace scan, when pointed at a directory rather than an explicit flow file list,
+auto-adopts the sole non-flow-shaped YAML file it finds in that directory as its `MaestroConfig`
+— regardless of filename, and even when `--config` is passed explicitly. A `.maestro/` directory
+following this skill's convention always has `project.yaml`/`coverage-map.yaml` sitting alongside
+the flow files, and neither matches Maestro's own config schema, so `maestro test <flows-dir>`
+crashes with "Config Field Required" before running anything. Never pass the bare flows directory
+to `maestro test`; expand it to the concrete list of flow files first (excluding
+`project.yaml`/`coverage-map.yaml`), which is behaviorally identical for flow selection and
+`--include-tags` filtering and sidesteps the auto-discovery entirely.

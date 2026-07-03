@@ -17,9 +17,12 @@
 #   - --platform ios|android => narrows to just that one platform.
 #   - Default (targeted) mode: diffs changed files (against --base-ref, or working tree if none
 #     given), resolves each to tags via the coverage map, unions tags, and PRINTS the
-#     `maestro test --include-tags=<tags> <flows-dir>` command it would run (does not invoke
-#     maestro itself — this script only constructs the command line, so it stays testable
-#     without a real device).
+#     `maestro test --include-tags=<tags> <flow-file> <flow-file> ...` command it would run (does
+#     not invoke maestro itself — this script only constructs the command line, so it stays
+#     testable without a real device). The flows dir is always expanded to its concrete flow
+#     files (excluding project.yaml/coverage-map.yaml), never passed to `maestro test` as a bare
+#     directory — see the "Resolve concrete flow files" section below and reference/gotchas.md #9
+#     for why passing the directory crashes Maestro's own config auto-discovery.
 #   - Fail-safe: if any changed file matches no coverage-map glob, prints which file(s) forced a
 #     full-suite fallback and behaves as if --full were passed.
 #   - --full: skips the diff/tag-resolution step and prints the full-suite command directly.
@@ -112,6 +115,28 @@ if [ ! -f "$PROJECT_YAML" ]; then
   exit 1
 fi
 
+# --- Resolve concrete flow files (never pass the bare flows dir to `maestro test`) -------------
+# Maestro's own directory-mode workspace scan auto-adopts the sole non-flow-shaped YAML file it
+# finds in that directory as its `MaestroConfig` — regardless of filename, and even when --config
+# is passed explicitly. Our project.yaml/coverage-map.yaml convention files sit in this same
+# directory and don't match Maestro's config schema, so `maestro test <flows-dir>` crashes with
+# "Config Field Required" before running anything. See reference/gotchas.md #9. Passing the
+# expanded flow-file list instead sidesteps the auto-discovery entirely and is behaviorally
+# identical for flow selection and --include-tags filtering.
+FLOW_FILES=()
+while IFS= read -r -d '' f; do
+  FLOW_FILES+=("$f")
+done < <(find "$FLOWS_DIR" -type f \( -name '*.yaml' -o -name '*.yml' \) \
+  ! -name 'project.yaml' ! -name 'coverage-map.yaml' -print0 | sort -z)
+
+if [ "${#FLOW_FILES[@]}" -eq 0 ]; then
+  echo "run-targeted: config error — no flow files found under $FLOWS_DIR (excluding project.yaml/coverage-map.yaml)" >&2
+  exit 1
+fi
+
+FLOW_FILES_STR="$(printf '%q ' "${FLOW_FILES[@]}")"
+FLOW_FILES_STR="${FLOW_FILES_STR% }"
+
 # --- Minimal project.yaml reader (python3, stdlib only) -------------------------------------
 # Extracts `platforms:` (a flow-style or block-style list) and `coverage_map:` (a scalar path).
 PLATFORMS_CSV="$(python3 - "$PROJECT_YAML" <<'PYEOF'
@@ -180,7 +205,7 @@ fi
 # --- Full mode: skip diff/tag resolution entirely ----------------------------------------------
 if [ "$FULL_MODE" -eq 1 ]; then
   echo "run-targeted: --full requested, skipping diff/tag resolution"
-  echo "maestro test $FLOWS_DIR"
+  echo "maestro test $FLOW_FILES_STR"
   exit 0
 fi
 
@@ -198,7 +223,7 @@ fi
 
 if [ -z "$CHANGED_FILES" ]; then
   echo "run-targeted: no changed files detected — nothing to target; falling back to full suite as a safe default"
-  echo "maestro test $FLOWS_DIR"
+  echo "maestro test $FLOW_FILES_STR"
   exit 0
 fi
 
@@ -256,13 +281,13 @@ UNCOVERED_FILES="$(echo "$RESOLUTION" | sed -n '/^UNCOVERED_BEGIN$/,/^UNCOVERED_
 if [ -n "$UNCOVERED_FILES" ]; then
   echo "run-targeted: FAIL-SAFE — the following changed file(s) matched no coverage-map glob, forcing a full-suite run instead of a partial/empty one:"
   echo "$UNCOVERED_FILES" | sed 's/^/  - /'
-  echo "maestro test $FLOWS_DIR"
+  echo "maestro test $FLOW_FILES_STR"
   exit 0
 fi
 
 if [ -z "$RESOLVED_TAGS" ]; then
   echo "run-targeted: changed files matched coverage-map globs but resolved to zero tags — falling back to full suite as a safe default"
-  echo "maestro test $FLOWS_DIR"
+  echo "maestro test $FLOW_FILES_STR"
   exit 0
 fi
 
@@ -273,11 +298,11 @@ fi
 case ",$RESOLVED_TAGS," in
   *,route-audit,*)
     echo "run-targeted: route-audit sentinel resolved — forcing full-suite run instead of a tag filter"
-    echo "maestro test $FLOWS_DIR"
+    echo "maestro test $FLOW_FILES_STR"
     exit 0
     ;;
 esac
 
 echo "run-targeted: resolved tags: $RESOLVED_TAGS"
-echo "maestro test --include-tags=$RESOLVED_TAGS $FLOWS_DIR"
+echo "maestro test --include-tags=$RESOLVED_TAGS $FLOW_FILES_STR"
 exit 0
