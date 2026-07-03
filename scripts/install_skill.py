@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""
+install_skill.py — install this skill into each coding agent's skills directory.
+
+Copies (or symlinks) the whole maestro-mobile-testing skill folder into the right
+location for every agent detected on this machine:
+    Codex      -> ~/.codex/skills/maestro-mobile-testing
+    Claude Code-> ~/.claude/skills/maestro-mobile-testing
+    Gemini CLI -> ~/.gemini/skills/maestro-mobile-testing
+    Cursor     -> (no global skills dir; skipped)
+
+It only installs for agents whose home dir exists, is idempotent (re-running
+updates in place), and backs up any existing install first. Locations come from
+scripts/agent_adapters.py, so there's one source of truth.
+
+Usage:
+    python3 install_skill.py                 # install for all detected agents
+    python3 install_skill.py --dry-run       # show what would happen, write nothing
+    python3 install_skill.py --agents claude,codex
+    python3 install_skill.py --link          # symlink instead of copy (dev mode)
+    python3 install_skill.py --home /tmp/h   # override home (testing)
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True  # loading agent_adapters.py below must not leave __pycache__
+                                # in the skill's own source tree on every invocation.
+
+_HERE = Path(__file__).resolve().parent
+SKILL_SRC = _HERE.parent                       # the maestro-mobile-testing/ folder
+SKILL_NAME = SKILL_SRC.name
+
+_spec = importlib.util.spec_from_file_location("agent_adapters", _HERE / "agent_adapters.py")
+AA = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(AA)  # type: ignore
+
+IGNORE = shutil.ignore_patterns(".git", "__pycache__", "*.pyc", "*.bak.*",
+                                 ".DS_Store", "*.egg-info")
+
+# Files that must exist in the copied destination for the install to be considered valid.
+MUST_EXIST = [
+    "SKILL.md",
+    "scripts/run-targeted.sh",
+    "scripts/gate-check.sh",
+    "scripts/author-scaffold.sh",
+    "scripts/udid-lock.sh",
+    "scripts/agent_adapters.py",
+]
+
+
+def expand(path: str, home: Path) -> Path:
+    return Path(str(home) + path[1:]) if path.startswith("~") else Path(path)
+
+
+def _repo_commit() -> str | None:
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(SKILL_SRC), "rev-parse", "HEAD"],
+            capture_output=True, text=True, timeout=5, check=True,
+        )
+        return out.stdout.strip() or None
+    except Exception:
+        return None
+
+
+def write_install_info(dest: Path) -> None:
+    """Record what was installed (copy mode only) so discovery can spot drift.
+
+    This skill doesn't have a VERSION file yet (added in a later work unit) — if
+    it's missing, record "unstable" rather than erroring.
+    """
+    version_file = SKILL_SRC / "VERSION"
+    version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unstable"
+    info = {
+        "version": version,
+        "commit": _repo_commit(),
+        "installed_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    (dest / "INSTALL-INFO.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+
+
+def install_one(agent: str, cfg: dict, home: Path, *, link: bool, dry: bool) -> dict:
+    res = {"agent": agent, "label": cfg["label"], "action": "", "dest": "", "note": ""}
+    skills_dir = cfg.get("skills_dir")
+    if not skills_dir:
+        res["action"] = "skip"
+        res["note"] = "no global skills directory for this agent"
+        return res
+    home_marker = expand(cfg.get("home_dir", skills_dir.rsplit("/", 1)[0]), home)
+    if not home_marker.exists():
+        res["action"] = "skip"
+        res["note"] = f"agent not installed ({home_marker} missing)"
+        return res
+
+    dest_root = expand(skills_dir, home)
+    dest = dest_root / SKILL_NAME
+    res["dest"] = str(dest)
+
+    if dry:
+        res["action"] = "would-link" if link else "would-install"
+        return res
+
+    dest_root.mkdir(parents=True, exist_ok=True)
+    # Back up an existing install (unless it's our own symlink we're refreshing).
+    if dest.exists() or dest.is_symlink():
+        if dest.is_symlink():
+            dest.unlink()
+        else:
+            bak = dest.with_name(dest.name + ".bak." +
+                                  _dt.datetime.now().strftime("%Y%m%dT%H%M%S"))
+            shutil.move(str(dest), str(bak))
+            res["note"] = f"backed up prior install -> {bak.name}"
+
+    if link:
+        # Symlink mode: dest points INTO the live repo, so writing
+        # INSTALL-INFO.json there would pollute the source tree itself.
+        # Discovery falls back to reading dest/VERSION (which is live) instead.
+        dest.symlink_to(SKILL_SRC, target_is_directory=True)
+        res["action"] = "linked"
+    else:
+        shutil.copytree(SKILL_SRC, dest, ignore=IGNORE)
+        res["action"] = "installed"
+        write_install_info(dest)
+
+    # verify key files landed
+    must = list(MUST_EXIST)
+    if not link:
+        must = must + ["INSTALL-INFO.json"]
+    missing = [m for m in must if not (dest / m).exists()]
+    if missing:
+        res["action"] = "error"
+        res["note"] = f"missing after install: {', '.join(missing)}"
+    return res
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description="Install the maestro-mobile-testing skill "
+                                              "into each coding agent.")
+    ap.add_argument("--agents", default=None, help="comma-separated subset (default: all)")
+    ap.add_argument("--dry-run", action="store_true", help="show plan, write nothing")
+    ap.add_argument("--link", action="store_true", help="symlink instead of copy (dev)")
+    ap.add_argument("--home", default=None, help="override home dir (testing)")
+    args = ap.parse_args(argv)
+
+    home = Path(args.home).expanduser() if args.home else Path.home()
+    agents = args.agents.split(",") if args.agents else list(AA.ADAPTERS)
+
+    mode = "DRY RUN" if args.dry_run else ("LINK" if args.link else "COPY")
+    print(f"Installing '{SKILL_NAME}' from {SKILL_SRC}\n  home={home}  mode={mode}\n")
+
+    results = [install_one(a, AA.ADAPTERS[a], home, link=args.link, dry=args.dry_run)
+               for a in agents if a in AA.ADAPTERS]
+
+    installed = [r for r in results if r["action"] in ("installed", "linked",
+                                                        "would-install", "would-link")]
+    skipped = [r for r in results if r["action"] == "skip"]
+    errors = [r for r in results if r["action"] == "error"]
+
+    for r in results:
+        line = f"  [{r['action']:13}] {r['label']:16}"
+        if r["dest"]:
+            line += f" -> {r['dest']}"
+        if r["note"]:
+            line += f"   ({r['note']})"
+        print(line)
+
+    print(f"\n{len(installed)} target(s), {len(skipped)} skipped, {len(errors)} error(s).")
+    if not args.dry_run and installed and not errors:
+        print("\nTry it:")
+        for r in installed:
+            print(f"  bash {r['dest']}/scripts/setup.sh")
+            break
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
