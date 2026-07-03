@@ -142,9 +142,11 @@ and the targeted-run resolution algorithm.
   information — this skill does not get to unilaterally block a release lane.
 - **A UDID lock prevents two sessions from corrupting each other's device run.** Only one
   UI-automation tool can drive a given simulator/emulator's accessibility tree at a time
-  (`reference/gotchas.md` #6). `run-targeted.sh` acquires an atomic, `mkdir`-based lock keyed by
-  UDID before dispatching to a device, and releases it on every exit path — normal, error, or
-  signal.
+  (`reference/gotchas.md` #6). When invoked with `--udid <udid>`, `run-targeted.sh` acquires an
+  atomic, `mkdir`-based lock keyed by that UDID before dispatching to the device, and releases it
+  on every exit path — normal, error, or signal. Without `--udid`, no device is assumed and no
+  lock is taken — the script stays pure command-construction and testable with no simulator
+  attached.
 - **Fail-safe, not silent-skip, for the coverage map.** If a changed file matches zero
   `coverage-map.yaml` glob entries, the targeted run doesn't run a partial or empty suite — it
   falls back to the full suite and prints exactly which file(s) forced that fallback. An

@@ -6,9 +6,11 @@
 #   self_update.sh    (no args; run from the skill's own git checkout — the dir containing .git)
 #
 # Behavior:
-#   - If this directory (or an ancestor, per normal git discovery) has no .git, prints a clear
-#     message and exits non-zero rather than erroring confusingly. This skill's own canonical
-#     source doesn't have a .git yet as of this writing — a later work unit adds that.
+#   - Requires .git to exist DIRECTLY in this skill's own directory — not merely somewhere up
+#     the tree via normal git discovery (this skill can be nested inside another repo, e.g.
+#     ~/.claude itself, so ancestor-based detection would wrongly treat that outer repo as this
+#     skill's own source). If missing, prints a clear message and exits non-zero rather than
+#     erroring confusingly or acting on the wrong repo.
 #   - If .git exists: `git fetch origin` then a fast-forward-only pull (never force, never
 #     rebase, never merge-commit). If the fast-forward isn't possible (local changes, diverged
 #     history), prints a clear message and exits non-zero rather than doing anything destructive.

@@ -74,8 +74,7 @@ def _repo_commit() -> str | None:
 def write_install_info(dest: Path) -> None:
     """Record what was installed (copy mode only) so discovery can spot drift.
 
-    This skill doesn't have a VERSION file yet (added in a later work unit) — if
-    it's missing, record "unstable" rather than erroring.
+    Falls back to "unstable" if VERSION is somehow missing, rather than erroring.
     """
     version_file = SKILL_SRC / "VERSION"
     version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unstable"
