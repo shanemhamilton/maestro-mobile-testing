@@ -1,0 +1,15 @@
+# Python bytecode (install_skill.py sets sys.dont_write_bytecode, but guard anyway)
+__pycache__/
+*.pyc
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Backups left behind by install_skill.py's own backup-before-overwrite logic,
+# if this repo is ever installed on top of itself during dev/testing.
+*.bak.*
